@@ -1,0 +1,98 @@
+Profile API
+A RESTful API that aggregates name-based data from three external APIs, classifies it, persists it, and exposes CRUD endpoints.
+Tech Stack
+Runtime: Node.js (built-in modules only — no npm install needed)
+Storage: JSON file (`profiles.json`) — simple, zero-dependency persistence
+External APIs: Genderize, Agify, Nationalize
+Setup & Run
+```bash
+node server.js
+# Server starts on http://localhost:3000
+# Set PORT env variable to change port: PORT=8080 node server.js
+```
+No `npm install` required — uses only Node.js built-ins (`http`, `https`, `fs`, `crypto`).
+---
+Endpoints
+POST /api/profiles
+Create a profile for a given name.
+```bash
+curl -X POST http://localhost:3000/api/profiles \
+  -H "Content-Type: application/json" \
+  -d '{"name": "ella"}'
+```
+201 Created (new profile):
+```json
+{
+  "status": "success",
+  "data": {
+    "id": "019...-7xxx-...",
+    "name": "ella",
+    "gender": "female",
+    "gender_probability": 0.97,
+    "sample_size": 10432,
+    "age": 46,
+    "age_group": "adult",
+    "country_id": "US",
+    "country_probability": 0.12,
+    "created_at": "2026-04-20T10:00:00.000Z"
+  }
+}
+```
+200 OK (duplicate name):
+```json
+{
+  "status": "success",
+  "message": "Profile already exists",
+  "data": { ...existing profile... }
+}
+```
+---
+GET /api/profiles
+Get all profiles with optional filters.
+```bash
+curl "http://localhost:3000/api/profiles"
+curl "http://localhost:3000/api/profiles?gender=female"
+curl "http://localhost:3000/api/profiles?gender=male&country_id=NG"
+curl "http://localhost:3000/api/profiles?age_group=adult"
+```
+Query params: `gender`, `country_id`, `age_group` (all case-insensitive)
+---
+GET /api/profiles/:id
+Get a single profile by UUID.
+```bash
+curl http://localhost:3000/api/profiles/019xxx-7xxx-...
+```
+---
+DELETE /api/profiles/:id
+Delete a profile. Returns 204 No Content.
+```bash
+curl -X DELETE http://localhost:3000/api/profiles/019xxx-7xxx-...
+```
+---
+Classification Rules
+Age Range	Group
+0–12	child
+13–19	teenager
+20–59	adult
+60+	senior
+Nationality = country with highest probability from Nationalize API.
+---
+Error Responses
+All errors follow:
+```json
+{ "status": "error", "message": "<description>" }
+```
+Code	Cause
+400	Missing or empty name
+422	Invalid type (non-string name)
+404	Profile not found
+502	External API returned null/invalid data
+500	Internal server error
+502 format: `"Genderize returned an invalid response"` / `"Agify..."` / `"Nationalize..."`
+---
+Design Notes
+Idempotency: Duplicate names (case-insensitive) return existing record, no new DB entry.
+UUID v7: Time-ordered UUIDs generated via `crypto.randomBytes`.
+CORS: `Access-Control-Allow-Origin: *` on all responses.
+Timestamps: UTC ISO 8601 (`new Date().toISOString()`).
+No external dependencies: Runs on any Node.js ≥ 18 installation.
